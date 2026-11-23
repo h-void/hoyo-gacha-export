@@ -1155,11 +1155,17 @@ const fetchData = async (urlOverride, gameId = config.currentGame) => {
     const { list, uid, region, region_time_zone } = await getGachaLogs(gameId, [key, name], queryString, vUid)
 
     if (gameId === 'zzz') {
-      const poolTimeZone = region ? adapter.serverTimeZone.get(region) : undefined
+      let poolTimeZone = region ? adapter.serverTimeZone.get(region) : undefined
       if (region && poolTimeZone === undefined) {
-        const errMsg = `Unsupported ZZZ server region: ${region}`
-        sendMsg(errMsg)
-        throw new Error(errMsg)
+        if (typeof region_time_zone === 'number') {
+          poolTimeZone = region_time_zone
+        } else if (/_us\b/i.test(region)) {
+          poolTimeZone = -5
+        } else if (/_eu\b/i.test(region)) {
+          poolTimeZone = 1
+        } else {
+          poolTimeZone = 8
+        }
       }
       if (localTimeZone === undefined) {
         localTimeZone = map.get(uid)?.region_time_zone

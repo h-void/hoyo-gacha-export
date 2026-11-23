@@ -28,10 +28,10 @@ const {
   GAME_TO_UIGF_KEY,
   PORTABLE_KEY_TO_GAME,
   GAME_TO_PORTABLE_KEY,
-  ID_JSON,
   detectDataGame,
   getGameAdapter
 } = require('../games/registry')
+const { ensureIdMapForRecords } = require('./idMapStore')
 const { getItemTypeNameMap } = require('../games/genshin/gachaTypeMap')
 const { normalizeBeyondLang, normalizeBeyondPoolKey, getBeyondGachaTypeMap } = require('../games/beyond/gachaTypeMap')
 
@@ -602,7 +602,6 @@ const importGenshinUigf4x = async (accounts) => {
 
 const importObjectGameAccount = async (uidData, gameId) => {
   const dataMap = getAllDataMaps()[gameId]
-  const idJson = ID_JSON[gameId]
   const uid = String(uidData.uid)
   const isNew = !dataMap.has(uid)
   const existing = dataMap.get(uid)
@@ -612,6 +611,9 @@ const importObjectGameAccount = async (uidData, gameId) => {
     : existing.region_time_zone
 
   let targetLang = isNew ? (uidData.lang || config.lang) : existing.lang
+  const idJson = await ensureIdMapForRecords(gameId, targetLang, uidData.list || [], {
+    sourceLang: uidData.lang || ''
+  })
   const firstItem = uidData.list?.[0] || {}
   if (!idJson[targetLang] && (!firstItem.name || !firstItem.item_type || !firstItem.rank_type)) {
     targetLang = config.lang

@@ -5,6 +5,7 @@ require('./getData')
 require('./bridge')
 require('./excel')
 require('./UIGFJson')
+const { refreshAllIdMaps } = require('./idMapStore')
 const { getUpdateInfo } = require('./update/index')
 
 const isDev = !app.isPackaged
@@ -33,7 +34,12 @@ if (!isFirstInstance) {
     }
   })
 
-  app.whenReady().then(createWindow)
+  app.whenReady().then(() => {
+    createWindow()
+    setTimeout(() => {
+      refreshAllIdMaps({ respectTtl: true }).catch(() => {})
+    }, 4000)
+  })
 
   ipcMain.handle('RELAUNCH', async () => {
     app.relaunch()

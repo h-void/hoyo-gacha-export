@@ -73,7 +73,7 @@
     <div class="border-t pt-4 mt-2 pb-6">
       <h3 class="text-base font-medium mb-2">{{about.title}}</h3>
       <p class="text-gray-700 text-xs font-medium">HoYo Gacha Export (hoyo-gacha-export) v{{version}}</p>
-      <p class="text-gray-500 text-xs mt-1">{{text.idVersion}} — HSR v{{starrailIdJson.version}} / ZZZ v{{zzzIdJson.version}}</p>
+      <p class="text-gray-500 text-xs mt-1">{{text.idVersion}} — HSR v{{data.idVersions.starrail}} / ZZZ v{{data.idVersions.zzz}}</p>
       <p class="text-gray-600 text-xs mt-1">{{about.license}}</p>
       <p class="text-gray-600 text-xs mt-1">
         GitHub: <a @click="openLink('https://github.com/h-void/hoyo-gacha-export')" class="cursor-pointer text-blue-500 hover:underline">https://github.com/h-void/hoyo-gacha-export</a>
@@ -188,7 +188,11 @@ for (const entry of gameCatalog) {
 
 const data = reactive({
   langMap: new Map(),
-  loadingUigf: false
+  loadingUigf: false,
+  idVersions: {
+    starrail: starrailIdJson.version,
+    zzz: zzzIdJson.version
+  }
 })
 
 const settingForm = reactive({
@@ -225,6 +229,20 @@ const gameLabel = computed(() => `${getParentGameLabel(props.activeGame)} · ${g
 const isPendingGame = computed(() => PENDING_GAMES.has(props.activeGame))
 const hasHiddenPool = computed(() => HIDDEN_POOL_GAMES.has(props.activeGame))
 
+const loadIdVersions = async () => {
+  try {
+    const versions = await ipcRenderer.invoke('GET_ID_MAP_VERSIONS')
+    if (versions?.starrail?.version) {
+      data.idVersions.starrail = versions.starrail.version
+    }
+    if (versions?.zzz?.version) {
+      data.idVersions.zzz = versions.zzz.version
+    }
+  } catch (e) {
+    // Keep bundled version fallback
+  }
+}
+
 const loadConfig = async () => {
   const config = await ipcRenderer.invoke('GET_CONFIG')
   if (config) {
@@ -234,6 +252,9 @@ const loadConfig = async () => {
 
 watch(() => [props.activeGame, props.visible], () => {
   loadConfig()
+  if (props.visible) {
+    loadIdVersions()
+  }
 })
 
 const saveSetting = async () => {
@@ -287,6 +308,7 @@ const deleteData = async (uid, action, gameId) => {
 onMounted(async () => {
   data.langMap = await ipcRenderer.invoke('LANG_MAP')
   await loadConfig()
+  await loadIdVersions()
 })
 </script>
 

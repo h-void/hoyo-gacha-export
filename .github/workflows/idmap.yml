@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-idmap
+  cancel-in-progress: false
+
 jobs:
   update-idmap:
     runs-on: ubuntu-latest

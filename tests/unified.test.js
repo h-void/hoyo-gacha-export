@@ -1425,3 +1425,108 @@ describe('ZZZ 2026 domains, BH3 self-help query, HSR BlindBox, and pending games
     expect(text).toContain('https://example.com/new?authkey=new')
   })
 })
+
+describe('runtime hot-updated ZZZ & HSR ID maps', () => {
+  const {
+    compareVersionStrings,
+    isValidIdMapPayload,
+    getActiveIdMap,
+    getIdMapVersions,
+    refreshIdMap,
+    ensureIdMapForRecords,
+    resetIdMapMemoryCache
+  } = require('../src/main/idMapStore')
+  const { ID_JSON } = require('../src/games/registry')
+
+  beforeEach(() => {
+    resetIdMapMemoryCache()
+  })
+
+  test('compares dotted game versions and validates remote idJson payloads', () => {
+    expect(compareVersionStrings('3.10', '3.3')).toBe(1)
+    expect(compareVersionStrings('3.3', '3.3.0')).toBe(0)
+    expect(compareVersionStrings('2.9', '3.0')).toBe(-1)
+
+    expect(isValidIdMapPayload(null)).toBe(false)
+    expect(isValidIdMapPayload({ version: '3.9', 'zh-cn': {}, 'en-us': {} })).toBe(false)
+    expect(isValidIdMapPayload(ID_JSON.zzz)).toBe(true)
+    expect(isValidIdMapPayload(ID_JSON.starrail)).toBe(true)
+  })
+
+  test('hot-updates ZZZ idJson with mirror fallback, persists to disk, and resolves future Agents on minimal UIGF import', async () => {
+    const futureZzz = JSON.parse(JSON.stringify(ID_JSON.zzz))
+    futureZzz.version = '9.9'
+    futureZzz['zh-cn']['99001'] = { name: '未来测试代理人', item_type: '代理人', rank_type: 4 }
+    futureZzz['en-us']['99001'] = { name: 'Future Test Agent', item_type: 'Agents', rank_type: 4 }
+
+    let calls = 0
+    const mockFetch = async (url) => {
+      calls += 1
+      if (url.includes('raw.githubusercontent.com')) {
+        return { ok: false, status: 503, json: async () => ({}) }
+      }
+      return { ok: true, status: 200, json: async () => futureZzz }
+    }
+
+    const res = await refreshIdMap('zzz', { force: true, fetchFn: mockFetch })
+    expect(calls).toBe(2)
+    expect(res.updated).toBe(true)
+    expect(res.version).toBe('9.9')
+    expect(res.origin).toBe('hot-cache')
+
+    // Re-loading from disk cache after clearing memory cache must preserve hot-cache version
+    resetIdMapMemoryCache()
+    expect(getActiveIdMap('zzz').version).toBe('9.9')
+    expect(getActiveIdMap('zzz').origin).toBe('hot-cache')
+    expect(getIdMapVersions().zzz.version).toBe('9.9')
+
+    // Reject stale downgrade from a lagged CDN mirror
+    const staleZzz = JSON.parse(JSON.stringify(ID_JSON.zzz))
+    staleZzz.version = '1.0'
+    const staleRes = await refreshIdMap('zzz', {
+      force: true,
+      fetchFn: async () => ({ ok: true, status: 200, json: async () => staleZzz })
+    })
+    expect(staleRes.updated).toBe(false)
+    expect(getActiveIdMap('zzz').version).toBe('9.9')
+
+    // Importing a minimal UIGF v4.2 ZZZ record containing only item_id resolves name/type/rank from hot cache
+    const imported = await importParsedJson({
+      info: {
+        export_timestamp: 1795000000,
+        export_app: 'test-suite',
+        export_app_version: 'v1.0.0',
+        version: 'v4.2'
+      },
+      nap: [{
+        uid: '1399999999',
+        timezone: 8,
+        lang: 'zh-cn',
+        list: [{
+          gacha_id: '200099',
+          gacha_type: '2',
+          item_id: '99001',
+          count: '1',
+          time: '2026-12-01 12:00:00',
+          id: '1799000000000000001'
+        }]
+      }]
+    })
+    expect(imported).toEqual(['zzz'])
+    const rec = getData('zzz').dataMap.get('1399999999').result.get('2')[0]
+    expect(rec.name).toBe('未来测试代理人')
+    expect(rec.item_type).toBe('代理人')
+    expect(rec.rank_type).toBe('4')
+
+    // ensureIdMapForRecords avoids unnecessary network fetches when records already resolve
+    let networkHit = false
+    await ensureIdMapForRecords('zzz', 'zh-cn', [{ item_id: '99001' }], {
+      fetchFn: async () => {
+        networkHit = true
+        return { ok: true, status: 200, json: async () => futureZzz }
+      }
+    })
+    expect(networkHit).toBe(false)
+  })
+})
+

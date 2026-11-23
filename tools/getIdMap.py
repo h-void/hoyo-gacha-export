@@ -77,6 +77,35 @@ def transform_data(data, item_type, type_map, extract_rank):
     return transformed
 
 
+MIN_EXPECTED_ITEMS = {
+    "starrail": 100,
+    "zzz": 50,
+}
+
+
+def write_id_map_safely(target: Path, out_data: dict, game: str):
+    new_count = len(out_data.get("zh-cn", {}))
+    min_required = MIN_EXPECTED_ITEMS.get(game, 50)
+    if new_count < min_required:
+        raise RuntimeError(
+            f"[{game}] Refusing to write {target}: only {new_count} items (min {min_required})"
+        )
+    if target.exists():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+            old_count = len(existing.get("zh-cn", {}))
+            if old_count > 0 and new_count < int(old_count * 0.8):
+                raise RuntimeError(
+                    f"[{game}] Refusing to write {target}: item count dropped from {old_count} to {new_count}"
+                )
+        except json.JSONDecodeError:
+            pass
+    with target.open("w", encoding="utf-8") as f:
+        json.dump(out_data, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+    print(f"[{game}] Updated {target} ({new_count} items, version {out_data['version']})")
+
+
 def update_starrail(manifest):
     latest_version = manifest["hsr"]["live"]
     print(f"[starrail] Latest version: {latest_version}")
@@ -96,9 +125,7 @@ def update_starrail(manifest):
         out_data[lang].update(character_transformed[lang])
 
     target = REPO_ROOT / "src" / "games" / "starrail" / "idJson.json"
-    with target.open("w", encoding="utf-8") as f:
-        json.dump(out_data, f, ensure_ascii=False, indent=2)
-    print(f"[starrail] Updated {target}")
+    write_id_map_safely(target, out_data, "starrail")
 
 
 def update_zzz(manifest):
@@ -126,9 +153,7 @@ def update_zzz(manifest):
         out_data[lang].update(bangboo_transformed[lang])
 
     target = REPO_ROOT / "src" / "games" / "zzz" / "idJson.json"
-    with target.open("w", encoding="utf-8") as f:
-        json.dump(out_data, f, ensure_ascii=False, indent=2)
-    print(f"[zzz] Updated {target}")
+    write_id_map_safely(target, out_data, "zzz")
 
 
 def main():
