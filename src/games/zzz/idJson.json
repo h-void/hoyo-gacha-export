@@ -695,6 +695,11 @@
       "name": "Knight's Extolment",
       "rank_type": 4
     },
+    "14160": {
+      "item_type": "W-Engines",
+      "name": "Dragonfire Mirage",
+      "rank_type": 4
+    },
     "14161": {
       "item_type": "W-Engines",
       "name": "Crimson Thirst",
@@ -713,6 +718,16 @@
     "14164": {
       "item_type": "W-Engines",
       "name": "Plume of Rebirth",
+      "rank_type": 4
+    },
+    "14165": {
+      "item_type": "W-Engines",
+      "name": "Requiem Araneae",
+      "rank_type": 4
+    },
+    "14166": {
+      "item_type": "W-Engines",
+      "name": "Iridescent Starsong",
       "rank_type": 4
     },
     "1421": {
@@ -805,6 +820,11 @@
       "name": "Sigrid",
       "rank_type": 4
     },
+    "1601": {
+      "item_type": "Agents",
+      "name": "Sunbringer",
+      "rank_type": 4
+    },
     "1611": {
       "item_type": "Agents",
       "name": "Claret",
@@ -823,6 +843,16 @@
     "1641": {
       "item_type": "Agents",
       "name": "Phoenix",
+      "rank_type": 4
+    },
+    "1651": {
+      "item_type": "Agents",
+      "name": "Kafka",
+      "rank_type": 4
+    },
+    "1661": {
+      "item_type": "Agents",
+      "name": "Robin",
       "rank_type": 4
     },
     "53001": {
@@ -1029,6 +1059,16 @@
       "item_type": "Bangboo",
       "name": "Ariel",
       "rank_type": 4
+    },
+    "54024": {
+      "item_type": "Bangboo",
+      "name": "Sleepwalkerboo",
+      "rank_type": 4
+    },
+    "54025": {
+      "item_type": "Bangboo",
+      "name": "Pom-Pom",
+      "rank_type": 3
     },
     "55098": {
       "item_type": "Bangboo",
@@ -1732,6 +1772,11 @@
       "name": "栄光の騎士道",
       "rank_type": 4
     },
+    "14160": {
+      "item_type": "音動機",
+      "name": "夢幻の黒炎",
+      "rank_type": 4
+    },
     "14161": {
       "item_type": "音動機",
       "name": "深紅の渇望",
@@ -1750,6 +1795,16 @@
     "14164": {
       "item_type": "音動機",
       "name": "転生の炎翼",
+      "rank_type": 4
+    },
+    "14165": {
+      "item_type": "音動機",
+      "name": "蜘蛛の遺せる楽章",
+      "rank_type": 4
+    },
+    "14166": {
+      "item_type": "音動機",
+      "name": "流麗なる星々の歌",
       "rank_type": 4
     },
     "1421": {
@@ -1842,6 +1897,11 @@
       "name": "シグリッド",
       "rank_type": 4
     },
+    "1601": {
+      "item_type": "エージェント",
+      "name": "サンブリンガー",
+      "rank_type": 4
+    },
     "1611": {
       "item_type": "エージェント",
       "name": "クラレッタ",
@@ -1860,6 +1920,16 @@
     "1641": {
       "item_type": "エージェント",
       "name": "フィオニー",
+      "rank_type": 4
+    },
+    "1651": {
+      "item_type": "エージェント",
+      "name": "カフカ",
+      "rank_type": 4
+    },
+    "1661": {
+      "item_type": "エージェント",
+      "name": "ロビン",
       "rank_type": 4
     },
     "53001": {
@@ -2066,6 +2136,16 @@
       "item_type": "ボンプ",
       "name": "アリエル",
       "rank_type": 4
+    },
+    "54024": {
+      "item_type": "ボンプ",
+      "name": "ムユウノボンプ",
+      "rank_type": 4
+    },
+    "54025": {
+      "item_type": "ボンプ",
+      "name": "「パム」",
+      "rank_type": 3
     },
     "55098": {
       "item_type": "ボンプ",
@@ -2769,6 +2849,11 @@
       "name": "기사 예찬",
       "rank_type": 4
     },
+    "14160": {
+      "item_type": "W-엔진",
+      "name": "몽환의 흑염",
+      "rank_type": 4
+    },
     "14161": {
       "item_type": "W-엔진",
       "name": "핏빛 갈망",
@@ -2787,6 +2872,16 @@
     "14164": {
       "item_type": "W-엔진",
       "name": "열반의 첫 깃",
+      "rank_type": 4
+    },
+    "14165": {
+      "item_type": "W-엔진",
+      "name": "거미가 남긴 악장",
+      "rank_type": 4
+    },
+    "14166": {
+      "item_type": "W-엔진",
+      "name": "은하의 운율",
       "rank_type": 4
     },
     "1421": {
@@ -2879,6 +2974,11 @@
       "name": "시그리드",
       "rank_type": 4
     },
+    "1601": {
+      "item_type": "에이전트",
+      "name": "태양을 가져온 자",
+      "rank_type": 4
+    },
     "1611": {
       "item_type": "에이전트",
       "name": "클라렛",
@@ -2897,6 +2997,16 @@
     "1641": {
       "item_type": "에이전트",
       "name": "피닉스",
+      "rank_type": 4
+    },
+    "1651": {
+      "item_type": "에이전트",
+      "name": "카프카",
+      "rank_type": 4
+    },
+    "1661": {
+      "item_type": "에이전트",
+      "name": "로빈",
       "rank_type": 4
     },
     "53001": {
@@ -3104,13 +3214,23 @@
       "name": "아리엘",
       "rank_type": 4
     },
+    "54024": {
+      "item_type": "「Bangboo」",
+      "name": "몽유부",
+      "rank_type": 4
+    },
+    "54025": {
+      "item_type": "「Bangboo」",
+      "name": "「폼폼」",
+      "rank_type": 3
+    },
     "55098": {
       "item_type": "「Bangboo」",
       "name": "이아스",
       "rank_type": 3
     }
   },
-  "version": "3.3",
+  "version": "3.4",
   "zh-cn": {
     "1011": {
       "item_type": "代理人",
@@ -3807,6 +3927,11 @@
       "name": "骁骑礼赞",
       "rank_type": 4
     },
+    "14160": {
+      "item_type": "音擎",
+      "name": "蜃炎梦火",
+      "rank_type": 4
+    },
     "14161": {
       "item_type": "音擎",
       "name": "猩红渴望",
@@ -3825,6 +3950,16 @@
     "14164": {
       "item_type": "音擎",
       "name": "涅槃初翎",
+      "rank_type": 4
+    },
+    "14165": {
+      "item_type": "音擎",
+      "name": "蛛蜕遗歌",
+      "rank_type": 4
+    },
+    "14166": {
+      "item_type": "音擎",
+      "name": "星韵流彩",
       "rank_type": 4
     },
     "1421": {
@@ -3917,6 +4052,11 @@
       "name": "希格莉德",
       "rank_type": 4
     },
+    "1601": {
+      "item_type": "代理人",
+      "name": "挽昼",
+      "rank_type": 4
+    },
     "1611": {
       "item_type": "代理人",
       "name": "克拉蕾",
@@ -3935,6 +4075,16 @@
     "1641": {
       "item_type": "代理人",
       "name": "菲欧妮",
+      "rank_type": 4
+    },
+    "1651": {
+      "item_type": "代理人",
+      "name": "卡芙卡",
+      "rank_type": 4
+    },
+    "1661": {
+      "item_type": "代理人",
+      "name": "知更鸟",
       "rank_type": 4
     },
     "53001": {
@@ -4141,6 +4291,16 @@
       "item_type": "邦布",
       "name": "艾瑞儿",
       "rank_type": 4
+    },
+    "54024": {
+      "item_type": "邦布",
+      "name": "梦游布",
+      "rank_type": 4
+    },
+    "54025": {
+      "item_type": "邦布",
+      "name": "「帕姆」",
+      "rank_type": 3
     },
     "55098": {
       "item_type": "邦布",
@@ -4844,6 +5004,11 @@
       "name": "驍騎禮讚",
       "rank_type": 4
     },
+    "14160": {
+      "item_type": "音擎",
+      "name": "蜃炎夢火",
+      "rank_type": 4
+    },
     "14161": {
       "item_type": "音擎",
       "name": "猩紅渴望",
@@ -4862,6 +5027,16 @@
     "14164": {
       "item_type": "音擎",
       "name": "涅槃初翎",
+      "rank_type": 4
+    },
+    "14165": {
+      "item_type": "音擎",
+      "name": "蛛蛻遺歌",
+      "rank_type": 4
+    },
+    "14166": {
+      "item_type": "音擎",
+      "name": "星韻流彩",
       "rank_type": 4
     },
     "1421": {
@@ -4954,6 +5129,11 @@
       "name": "希格莉德",
       "rank_type": 4
     },
+    "1601": {
+      "item_type": "代理人",
+      "name": "挽晝",
+      "rank_type": 4
+    },
     "1611": {
       "item_type": "代理人",
       "name": "克拉蕾",
@@ -4972,6 +5152,16 @@
     "1641": {
       "item_type": "代理人",
       "name": "菲歐妮",
+      "rank_type": 4
+    },
+    "1651": {
+      "item_type": "代理人",
+      "name": "卡芙卡",
+      "rank_type": 4
+    },
+    "1661": {
+      "item_type": "代理人",
+      "name": "知更鳥",
       "rank_type": 4
     },
     "53001": {
@@ -5178,6 +5368,16 @@
       "item_type": "邦布",
       "name": "艾瑞兒",
       "rank_type": 4
+    },
+    "54024": {
+      "item_type": "邦布",
+      "name": "夢遊布",
+      "rank_type": 4
+    },
+    "54025": {
+      "item_type": "邦布",
+      "name": "「帕姆」",
+      "rank_type": 3
     },
     "55098": {
       "item_type": "邦布",
