@@ -40,6 +40,7 @@ const config = {
   autoUpdate: true,
   fetchFullHistory: false,
   readableJSON: false,
+  maskUid: false,
   uigfVersion: '4.2',
   uigfAllAccounts: true,
   games: createGamesConfigMap()
@@ -97,10 +98,10 @@ const getLocalConfig = async () => {
   const localConfig = await readJSON(userDataPath, 'config.json')
   if (!localConfig || typeof localConfig !== 'object') return
 
-  const sharedKeys = ['currentGame', 'lang', 'proxyPort', 'proxyMode', 'autoUpdate', 'fetchFullHistory', 'readableJSON', 'uigfVersion', 'uigfAllAccounts']
+  const sharedKeys = ['currentGame', 'lang', 'proxyPort', 'proxyMode', 'autoUpdate', 'fetchFullHistory', 'readableJSON', 'maskUid', 'uigfVersion', 'uigfAllAccounts']
   for (const key of sharedKeys) {
     if (typeof localConfig[key] !== 'undefined') {
-      config[key] = localConfig[key]
+      config[key] = key === 'maskUid' ? Boolean(localConfig[key]) : localConfig[key]
     }
   }
   if (!GAME_IDS.includes(config.currentGame)) {
@@ -128,6 +129,10 @@ const setConfig = (key, value) => {
     if (GAME_IDS.includes(value)) {
       config.currentGame = value
     }
+    return
+  }
+  if (key === 'maskUid') {
+    config.maskUid = Boolean(value)
     return
   }
   if (GAME_SCOPED_KEYS.has(key)) {
@@ -185,6 +190,7 @@ const getPlainConfig = () => {
     autoUpdate: config.autoUpdate,
     fetchFullHistory: config.fetchFullHistory,
     readableJSON: config.readableJSON,
+    maskUid: Boolean(config.maskUid),
     uigfVersion: config.uigfVersion,
     uigfAllAccounts: config.uigfAllAccounts,
     current: active.current,

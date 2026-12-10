@@ -203,6 +203,7 @@
       :active-game="state.activeGame"
       @refreshData="readData(true)"
       @changeLang="getI18nData()"
+      @changeConfig="updateConfig()"
       @close="showSetting(false)"
     />
 
@@ -269,6 +270,7 @@ import PieChart from './components/PieChart.vue'
 import GachaDetail from './components/GachaDetail.vue'
 import Setting from './components/Setting.vue'
 import gachaDetail from './gachaDetail'
+import { formatMaskedUid } from './utils'
 import { version } from '../../package.json'
 import gameCatalog from '../games/catalog.json'
 import genshinGachaType from '../games/genshin/gachaType.json'
@@ -701,7 +703,7 @@ const relaunch = async () => {
 }
 
 const maskUid = (uid) => {
-  return uid
+  return formatMaskedUid(uid, Boolean(state.config?.maskUid))
 }
 
 const showSetting = (show) => {
