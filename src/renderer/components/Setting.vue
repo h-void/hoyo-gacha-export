@@ -1,8 +1,14 @@
 <template>
-  <div v-if="i18n" class="bg-white py-4 px-6 w-screen h-screen fixed inset-0 overflow-y-auto z-50">
+  <div
+    v-if="i18n"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="setting-dialog-title"
+    class="bg-white py-4 px-6 w-screen h-screen fixed inset-0 overflow-y-auto z-50"
+  >
     <div class="flex content-center items-center mb-4 justify-between">
-      <h3 class="text-lg font-medium">{{text.title}} — {{gameLabel}}</h3>
-      <el-button icon="close" @click="closeSetting" plain circle type="default" class="w-8 h-8 shadow-md focus:shadow-none focus:outline-none fixed top-4 right-6"></el-button>
+      <h3 id="setting-dialog-title" class="text-lg font-medium">{{text.title}} — {{gameLabel}}</h3>
+      <el-button icon="close" :aria-label="text.title" @click="closeSetting" plain circle type="default" class="w-8 h-8 shadow-md focus:shadow-none focus-visible:outline-2 focus-visible:outline-blue-500 fixed top-4 right-6"></el-button>
     </div>
     <el-form :model="settingForm" label-width="135px">
       <el-form-item :label="text.language">
@@ -45,6 +51,11 @@
             https://uigf.org/
           </a>
         </p>
+      </el-form-item>
+
+      <el-form-item :label="text.maskUid">
+        <el-switch @change="saveSetting" v-model="settingForm.maskUid"></el-switch>
+        <p class="text-gray-400 text-xs m-1.5">{{text.maskUidHint}}</p>
       </el-form-item>
 
       <el-form-item :label="text.autoUpdate">
@@ -126,7 +137,11 @@
             <el-tag size="small" effect="plain" type="info">{{ getModeLabel(scope.row.game) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column property="uid" label="UID" width="130" />
+        <el-table-column property="uid" label="UID" width="130">
+          <template #default="scope">
+            {{ formatMaskedUid(scope.row.uid, settingForm.maskUid) }}
+          </template>
+        </el-table-column>
         <el-table-column property="time" :label="common.updateTime">
           <template #default="scope">
             {{ new Date(scope.row.time).toLocaleString() }}
@@ -157,10 +172,11 @@ import gameCatalog from '../../games/catalog.json'
 import starrailIdJson from '../../games/starrail/idJson.json'
 import zzzIdJson from '../../games/zzz/idJson.json'
 import { version } from '../../../package.json'
-import { reactive, onMounted, computed, watch } from 'vue'
+import { reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { formatMaskedUid } from '../utils'
 
-const emit = defineEmits(['close', 'changeLang', 'refreshData'])
+const emit = defineEmits(['close', 'changeLang', 'changeConfig', 'refreshData'])
 
 const props = defineProps({
   i18n: Object,
@@ -202,7 +218,8 @@ const settingForm = reactive({
   autoUpdate: true,
   fetchFullHistory: false,
   hideHiddenPool: false,
-  readableJSON: false
+  readableJSON: false,
+  maskUid: false
 })
 
 const state = reactive({
@@ -258,10 +275,11 @@ watch(() => [props.activeGame, props.visible], () => {
 })
 
 const saveSetting = async () => {
-  const keys = ['lang', 'logType', 'proxyMode', 'autoUpdate', 'fetchFullHistory', 'hideHiddenPool', 'readableJSON']
+  const keys = ['lang', 'logType', 'proxyMode', 'autoUpdate', 'fetchFullHistory', 'hideHiddenPool', 'readableJSON', 'maskUid']
   for (const key of keys) {
     await ipcRenderer.invoke('SAVE_CONFIG', [key, settingForm[key]])
   }
+  emit('changeConfig')
 }
 
 const saveLang = async () => {
@@ -270,6 +288,12 @@ const saveLang = async () => {
 }
 
 const closeSetting = () => emit('close')
+
+const handleKeyDown = (event) => {
+  if (event.key === 'Escape' && props.visible && !state.showDataDialog) {
+    closeSetting()
+  }
+}
 
 const disableProxy = async () => {
   await ipcRenderer.invoke('DISABLE_PROXY')
@@ -306,9 +330,14 @@ const deleteData = async (uid, action, gameId) => {
 }
 
 onMounted(async () => {
+  window.addEventListener('keydown', handleKeyDown)
   data.langMap = await ipcRenderer.invoke('LANG_MAP')
   await loadConfig()
   await loadIdVersions()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeyDown)
 })
 </script>
 

@@ -1530,3 +1530,129 @@ describe('runtime hot-updated ZZZ & HSR ID maps', () => {
   })
 })
 
+describe('privacy redaction, UID masking & atomic JSON writes', () => {
+  test('redacts auth tokens, UIDs/role IDs, and local OS user paths in authkeyMask', () => {
+    const sampleUrl = 'https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog?authkey=abc%2B123&uid=100012345&game_uid=800099999&role_id=70001&ltoken_v2=secretTok&cookie_token=cTok&stoken_v2=sTok&lang=zh-cn'
+    const maskedUrl = utils.authkeyMask(sampleUrl)
+    expect(maskedUrl).toContain('authkey=***')
+    expect(maskedUrl).toContain('uid=***')
+    expect(maskedUrl).toContain('game_uid=***')
+    expect(maskedUrl).toContain('role_id=***')
+    expect(maskedUrl).toContain('ltoken_v2=***')
+    expect(maskedUrl).toContain('cookie_token=***')
+    expect(maskedUrl).toContain('stoken_v2=***')
+    expect(maskedUrl).toContain('lang=zh-cn')
+    expect(maskedUrl).not.toContain('100012345')
+    expect(maskedUrl).not.toContain('secretTok')
+
+    const sampleJson = '{"uid":"100012345","game_uid":800099999,"authkey":"verySecret","region":"cn_gf01"}'
+    const maskedJson = utils.authkeyMask(sampleJson)
+    expect(maskedJson).toBe('{"uid":"***","game_uid":"***","authkey":"***","region":"cn_gf01"}')
+
+    const sampleStack = [
+      'Error: ENOENT open C:\\Users\\Alice\\AppData\\LocalLow\\miHoYo\\Genshin Impact\\output_log.txt',
+      'at read (C:/Users/Bob/Documents/export.js:12:3)',
+      'at load (/Users/carol/Library/Application Support/app/main.js:45:7)',
+      'at save (/home/dave/hoyo-gacha-export/src/main/utils.js:88:9)',
+      'at link (file:///Users/erin/cache/data_2)',
+      'see https://example.com/home/guide for help'
+    ].join('\n')
+    const maskedStack = utils.authkeyMask(sampleStack)
+    expect(maskedStack).toContain('C:\\Users\\***\\AppData')
+    expect(maskedStack).toContain('C:/Users/***/Documents')
+    expect(maskedStack).toContain('(/Users/***/Library')
+    expect(maskedStack).toContain('(/home/***/hoyo-gacha-export')
+    expect(maskedStack).toContain('file:///Users/***/cache')
+    expect(maskedStack).toContain('https://example.com/home/guide')
+    expect(maskedStack).not.toMatch(/Alice|Bob|carol|dave|erin/)
+  })
+
+  test('writes JSON atomically without leftover temp files and retries transient lock errors', async () => {
+    const targetFile = path.join(tmpUserDataDir, 'atomic-test', 'state.json')
+    await utils.writeJsonAtomic(targetFile, { ok: true, count: 1 })
+    expect(await fs.readJSON(targetFile)).toEqual({ ok: true, count: 1 })
+    const entries = await fs.readdir(path.dirname(targetFile))
+    expect(entries).toEqual(['state.json'])
+
+    // Simulate two transient EBUSY lock errors before rename succeeds
+    let renameCalls = 0
+    const flakyFs = {
+      ensureDir: (...args) => fs.ensureDir(...args),
+      writeFile: (...args) => fs.writeFile(...args),
+      remove: (...args) => fs.remove(...args),
+      move: (...args) => fs.move(...args),
+      rename: async (src, dest) => {
+        renameCalls += 1
+        if (renameCalls <= 2) {
+          const err = new Error('resource busy or locked')
+          err.code = renameCalls === 1 ? 'EBUSY' : 'EPERM'
+          throw err
+        }
+        return await fs.rename(src, dest)
+      }
+    }
+    await utils.writeJsonAtomic(targetFile, { ok: true, count: 2 }, {
+      fsImpl: flakyFs,
+      retryDelayMs: 1,
+      maxRetries: 4
+    })
+    expect(renameCalls).toBe(3)
+    expect(await fs.readJSON(targetFile)).toEqual({ ok: true, count: 2 })
+    expect(await fs.readdir(path.dirname(targetFile))).toEqual(['state.json'])
+
+    // Cleans up temp file when a non-retryable error occurs
+    const failingFs = {
+      ensureDir: (...args) => fs.ensureDir(...args),
+      writeFile: (...args) => fs.writeFile(...args),
+      remove: (...args) => fs.remove(...args),
+      move: (...args) => fs.move(...args),
+      rename: async () => {
+        const err = new Error('no space left on device')
+        err.code = 'ENOSPC'
+        throw err
+      }
+    }
+    await expect(
+      utils.writeJsonAtomic(targetFile, { ok: false }, { fsImpl: failingFs, retryDelayMs: 1 })
+    ).rejects.toThrow('no space left on device')
+    expect(await fs.readJSON(targetFile)).toEqual({ ok: true, count: 2 })
+    expect(await fs.readdir(path.dirname(targetFile))).toEqual(['state.json'])
+  })
+
+  test('persists maskUid config, provides i18n labels in all languages, and formats masked UIDs', async () => {
+    await config.ready
+    expect(config.value().maskUid).toBe(false)
+    config.maskUid = true
+    await config.save()
+    await config.reload()
+    expect(config.maskUid).toBe(true)
+    expect(config.value().maskUid).toBe(true)
+    config.maskUid = false
+    await config.save()
+
+    for (const lang of Object.keys(gameI18n.genshin)) {
+      const bundle = i18n.forGame('genshin', lang)
+      expect(bundle.ui.setting.maskUid).toBeTruthy()
+      expect(bundle.ui.setting.maskUidHint).toBeTruthy()
+    }
+
+    const esbuild = require('esbuild')
+    const utilsCode = fs.readFileSync(path.join(__dirname, '../src/renderer/utils.js'), 'utf8')
+    const compiledUtils = esbuild.transformSync(utilsCode, { loader: 'js', format: 'cjs' }).code
+    const utilsMod = { exports: {} }
+    new Function('require', 'module', 'exports', compiledUtils)(
+      (id) => (id === '@element-plus/icons-vue' ? {} : {}),
+      utilsMod,
+      utilsMod.exports
+    )
+    const { formatMaskedUid } = utilsMod.exports
+    expect(formatMaskedUid('100012345', false)).toBe('100012345')
+    expect(formatMaskedUid('100012345', true)).toBe('100***345')
+    expect(formatMaskedUid('1300000003', true)).toBe('130***003')
+    expect(formatMaskedUid('12345', true)).toBe('1***5')
+    expect(formatMaskedUid('1234', true)).toBe('****')
+    expect(formatMaskedUid('', true)).toBe('')
+  })
+})
+
+

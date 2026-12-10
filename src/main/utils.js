@@ -107,7 +107,14 @@ const saveLog = () => {
 }
 
 const authkeyMask = (text = '') => {
-  return String(text).replace(/authkey=[^&\s]+/g, 'authkey=***')
+  return String(text)
+    .replace(/\b(authkey|ltoken(?:_v2)?|cookie_token(?:_v2)?|stoken(?:_v2)?|account_mid_v2|ltmid_v2)=[^&\s;"'<>]+/gi, '$1=***')
+    .replace(/\b(uid|game_uid|role_id|player_id|community_select_uid|account_id|ltuid(?:_v2)?)=[0-9A-Za-z_-]+/gi, '$1=***')
+    .replace(/("(?:authkey|ltoken(?:_v2)?|cookie_token(?:_v2)?|stoken(?:_v2)?|account_mid_v2|ltmid_v2|uid|game_uid|role_id|player_id|community_select_uid|account_id|ltuid(?:_v2)?)"\s*:\s*)(?:"[^"]*"|\d+)/gi, '$1"***"')
+    .replace(/([A-Za-z]:\\Users\\)([^\\/\s"'<>|]+)/gi, '$1***')
+    .replace(/([A-Za-z]:\/Users\/)([^\\/\s"'<>|]+)/gi, '$1***')
+    .replace(/(file:\/\/\/(?:Users|home)\/)([^\\/\s"'<>|]+)/gi, '$1***')
+    .replace(/(^|[\s"'(=,\[])(\/(?:Users|home)\/)([^\\/\s"'<>|]+)/g, '$1$2***')
 }
 
 if (app) {
@@ -235,9 +242,55 @@ function existsFile(name, game = null) {
   return fs.existsSync(path.join(getGameDataPath(game), name))
 }
 
+const TRANSIENT_FS_ERROR_CODES = new Set(['EBUSY', 'EPERM', 'EACCES', 'EMFILE', 'ENFILE'])
+
+const delayMs = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+const writeJsonAtomic = async (filePath, data, options = {}) => {
+  const {
+    spaces = 2,
+    maxRetries = 4,
+    retryDelayMs = 40,
+    fsImpl = fs
+  } = options
+  const dir = path.dirname(filePath)
+  await fsImpl.ensureDir(dir)
+  const content = `${JSON.stringify(data, null, spaces)}\n`
+  const tmpPath = path.join(
+    dir,
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`
+  )
+  try {
+    await fsImpl.writeFile(tmpPath, content, 'utf8')
+    let lastError = null
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        await fsImpl.rename(tmpPath, filePath)
+        return
+      } catch (err) {
+        if (err && err.code === 'EXDEV' && typeof fsImpl.move === 'function') {
+          await fsImpl.move(tmpPath, filePath, { overwrite: true })
+          return
+        }
+        lastError = err
+        if (!err || !TRANSIENT_FS_ERROR_CODES.has(err.code) || attempt === maxRetries) {
+          throw err
+        }
+        await delayMs(retryDelayMs * (attempt + 1))
+      }
+    }
+    if (lastError) throw lastError
+  } catch (err) {
+    try {
+      await fsImpl.remove(tmpPath)
+    } catch (_) {}
+    throw err
+  }
+}
+
 const saveJSON = async (name, data, game = null) => {
   try {
-    await fs.outputJSON(path.join(getGameDataPath(game), name), data, {
+    await writeJsonAtomic(path.join(getGameDataPath(game), name), data, {
       spaces: 2
     })
   } catch (e) {
@@ -362,6 +415,7 @@ module.exports = {
   existsFile,
   readJSON,
   saveJSON,
+  writeJsonAtomic,
   getGameDataPath,
   initWindow,
   getWin,

@@ -27,6 +27,14 @@ const isCharacter = (name) => characterTypeNames.has(name)
 const isWeapon = (name) => weaponTypeNames.has(name)
 const isBangboo = (name) => bangbooTypeNames.has(name)
 
+const formatMaskedUid = (uid, masked = false) => {
+  const raw = String(uid ?? '')
+  if (!masked || !raw) return raw
+  if (raw.length <= 4) return '****'
+  if (raw.length <= 6) return `${raw.slice(0, 1)}***${raw.slice(-1)}`
+  return `${raw.slice(0, 3)}***${raw.slice(-3)}`
+}
+
 const IconInstaller = (app) => {
   Object.values(IconComponents).forEach(component => {
     app.component(component.name, component)
@@ -37,5 +45,6 @@ export {
   isWeapon,
   isCharacter,
   isBangboo,
+  formatMaskedUid,
   IconInstaller
 }
