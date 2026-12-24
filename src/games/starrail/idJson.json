@@ -445,6 +445,16 @@
       "name": "Aventurine • Waveflair",
       "rank_type": "5"
     },
+    "1514": {
+      "item_type": "Character",
+      "name": "Ellen",
+      "rank_type": "5"
+    },
+    "1515": {
+      "item_type": "Character",
+      "name": "Astra Yao",
+      "rank_type": "5"
+    },
     "20000": {
       "item_type": "Light Cone",
       "name": "Arrows",
@@ -1270,6 +1280,16 @@
       "name": "Upon the First Echo of \"Aha\"",
       "rank_type": "5"
     },
+    "23066": {
+      "item_type": "Light Cone",
+      "name": "No Shifts on Rainy Days",
+      "rank_type": "5"
+    },
+    "23067": {
+      "item_type": "Light Cone",
+      "name": "Shine Bright Like Her",
+      "rank_type": "5"
+    },
     "24000": {
       "item_type": "Light Cone",
       "name": "On the Fall of an Aeon",
@@ -1800,6 +1820,16 @@
     "1513": {
       "item_type": "キャラ",
       "name": "アベンチュリン・{RUBY_B#なみ}波{RUBY_E#}と{RUBY_B#たわむ}戯{RUBY_E#}れる{RUBY_B#なつ}夏{RUBY_E#}",
+      "rank_type": "5"
+    },
+    "1514": {
+      "item_type": "キャラ",
+      "name": "エレン",
+      "rank_type": "5"
+    },
+    "1515": {
+      "item_type": "キャラ",
+      "name": "アストラ・ヤオ",
       "rank_type": "5"
     },
     "20000": {
@@ -2627,6 +2657,16 @@
       "name": "はじめの「アッハ」が{RUBY_B#ひび}響{RUBY_E#}く{RUBY_B#とき}時{RUBY_E#}",
       "rank_type": "5"
     },
+    "23066": {
+      "item_type": "光円錐",
+      "name": "{RUBY_B#あめ}雨{RUBY_E#}の{RUBY_B#ひ}日{RUBY_E#}はシフトに{RUBY_B#い}入{RUBY_E#}れないで",
+      "rank_type": "5"
+    },
+    "23067": {
+      "item_type": "光円錐",
+      "name": "{RUBY_B#かのじょ}彼女{RUBY_E#}のように{RUBY_B#かがや}耀{RUBY_E#}いて",
+      "rank_type": "5"
+    },
     "24000": {
       "item_type": "光円錐",
       "name": "とある{RUBY_B#アイオーン}星神{RUBY_E#}の{RUBY_B#うんらく}殞落{RUBY_E#}を{RUBY_B#しる}記{RUBY_E#}す",
@@ -3157,6 +3197,16 @@
     "1513": {
       "item_type": "캐릭터",
       "name": "어벤츄린•웨이브",
+      "rank_type": "5"
+    },
+    "1514": {
+      "item_type": "캐릭터",
+      "name": "엘렌",
+      "rank_type": "5"
+    },
+    "1515": {
+      "item_type": "캐릭터",
+      "name": "아스트라 야오",
       "rank_type": "5"
     },
     "20000": {
@@ -3984,6 +4034,16 @@
       "name": "「아하」가 처음 울리는 순간",
       "rank_type": "5"
     },
+    "23066": {
+      "item_type": "무기",
+      "name": "비 오는 날엔 근무 배정 금지",
+      "rank_type": "5"
+    },
+    "23067": {
+      "item_type": "무기",
+      "name": "밝게 빛나는 그녀처럼",
+      "rank_type": "5"
+    },
     "24000": {
       "item_type": "무기",
       "name": "어떤 에이언즈의 몰락",
@@ -4070,7 +4130,7 @@
       "rank_type": "5"
     }
   },
-  "version": "4.7",
+  "version": "4.8",
   "zh-cn": {
     "1001": {
       "item_type": "角色",
@@ -4515,6 +4575,16 @@
     "1513": {
       "item_type": "角色",
       "name": "砂金•戏浪",
+      "rank_type": "5"
+    },
+    "1514": {
+      "item_type": "角色",
+      "name": "艾莲",
+      "rank_type": "5"
+    },
+    "1515": {
+      "item_type": "角色",
+      "name": "耀嘉音",
       "rank_type": "5"
     },
     "20000": {
@@ -5342,6 +5412,16 @@
       "name": "当第一声「阿哈」响起",
       "rank_type": "5"
     },
+    "23066": {
+      "item_type": "光锥",
+      "name": "雨天请勿排班",
+      "rank_type": "5"
+    },
+    "23067": {
+      "item_type": "光锥",
+      "name": "闪亮如她",
+      "rank_type": "5"
+    },
     "24000": {
       "item_type": "光锥",
       "name": "记一位星神的陨落",
@@ -5872,6 +5952,16 @@
     "1513": {
       "item_type": "角色",
       "name": "砂金•戲浪",
+      "rank_type": "5"
+    },
+    "1514": {
+      "item_type": "角色",
+      "name": "艾蓮",
+      "rank_type": "5"
+    },
+    "1515": {
+      "item_type": "角色",
+      "name": "耀嘉音",
       "rank_type": "5"
     },
     "20000": {
@@ -6697,6 +6787,16 @@
     "23065": {
       "item_type": "光錐",
       "name": "當第一聲「阿哈」響起",
+      "rank_type": "5"
+    },
+    "23066": {
+      "item_type": "光錐",
+      "name": "雨天請勿排班",
+      "rank_type": "5"
+    },
+    "23067": {
+      "item_type": "光錐",
+      "name": "閃亮如她",
       "rank_type": "5"
     },
     "24000": {
