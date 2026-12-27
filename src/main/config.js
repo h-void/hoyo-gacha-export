@@ -48,15 +48,23 @@ const config = {
 
 const urlsMaps = createUrlsMaps()
 
+const normalizeCurrentUid = (value) => {
+  if (value === 0 || value === '0' || value === '' || value === null || typeof value === 'undefined') {
+    return 0
+  }
+  return String(value)
+}
+
 const decryptUrlPairs = (pairs = []) => {
   const result = []
   if (!Array.isArray(pairs)) return result
   for (const item of pairs) {
     if (!Array.isArray(item) || item.length < 2) continue
+    const uid = String(item[0])
     try {
-      result.push([item[0], item[1] ? decipherAes(item[1]) : ''])
+      result.push([uid, item[1] ? decipherAes(item[1]) : ''])
     } catch (e) {
-      result.push([item[0], ''])
+      result.push([uid, ''])
     }
   }
   return result
@@ -66,9 +74,9 @@ const encryptUrlPairs = (map) => {
   const result = []
   for (const [uid, url] of map.entries()) {
     try {
-      result.push([uid, url ? cipherAes(url) : ''])
+      result.push([String(uid), url ? cipherAes(url) : ''])
     } catch (e) {
-      result.push([uid, ''])
+      result.push([String(uid), ''])
     }
   }
   return result
@@ -77,7 +85,7 @@ const encryptUrlPairs = (map) => {
 const applyGameConfig = (gameId, source) => {
   if (!source || typeof source !== 'object') return
   const target = config.games[gameId]
-  if (typeof source.current !== 'undefined') target.current = source.current
+  if (typeof source.current !== 'undefined') target.current = normalizeCurrentUid(source.current)
   if (typeof source.logType !== 'undefined') target.logType = Number(source.logType) || 0
   if (typeof source.hideHiddenPool !== 'undefined') {
     target.hideHiddenPool = Boolean(source.hideHiddenPool)
@@ -141,6 +149,8 @@ const setConfig = (key, value) => {
       gameCfg.hideHiddenPool = Boolean(value)
     } else if (key === 'logType') {
       gameCfg.logType = Number(value) || 0
+    } else if (key === 'current') {
+      gameCfg.current = normalizeCurrentUid(value)
     } else {
       gameCfg[key] = value
     }
@@ -159,6 +169,8 @@ const setGameConfig = (gameId, key, value) => {
   const gameCfg = getGameConfig(gameId)
   if (key === 'hideNovice' || key === 'hideStandard' || key === 'hideHiddenPool') {
     gameCfg.hideHiddenPool = Boolean(value)
+  } else if (key === 'current') {
+    gameCfg.current = normalizeCurrentUid(value)
   } else {
     gameCfg[key] = value
   }

@@ -18,10 +18,14 @@ describe('mergeData / mergeList', () => {
     ])
   })
 
-  test('handles empty lists safely', () => {
+  test('handles empty lists safely and returns isolated shallow copies', () => {
     const item = [{ id: '1682521800010412900' }]
-    expect(mergeList([], item)).toEqual(item)
-    expect(mergeList(item, [])).toEqual(item)
+    const fromEmptyA = mergeList([], item)
+    const fromEmptyB = mergeList(item, [])
+    expect(fromEmptyA).toEqual(item)
+    expect(fromEmptyB).toEqual(item)
+    expect(fromEmptyA).not.toBe(item)
+    expect(fromEmptyB).not.toBe(item)
   })
 
   test('merges Genshin tuple records with IDs and falls back to overlap matching when legacy items lack IDs', () => {
@@ -42,24 +46,35 @@ describe('mergeData / mergeList', () => {
     expect(getRecordId(merged[3])).toBe('1610000000000000004')
   })
 
-  test('mergeData preserves local pools missing in partial updates for same UID', () => {
+  test('mergeData preserves local pools and isolates arrays on partial or empty updates for same UID', () => {
+    const localPool100 = [['2021-01-01 00:00:00', '诺艾尔', '角色', 4, '100', '1']]
+    const localPool301 = [['2021-01-02 00:00:00', '温迪', '角色', 5, '301', '2']]
+    const incomingPool200 = [['2021-01-04 00:00:00', '迪卢克', '角色', 5, '200', '4']]
     const local = {
       uid: '10001',
       result: new Map([
-        ['100', [['2021-01-01 00:00:00', '诺艾尔', '角色', 4, '100', '1']]],
-        ['301', [['2021-01-02 00:00:00', '温迪', '角色', 5, '301', '2']]]
+        ['100', localPool100],
+        ['301', localPool301]
       ])
     }
     const origin = {
       uid: 10001,
       result: new Map([
-        ['301', [['2021-01-03 00:00:00', '可莉', '角色', 5, '301', '3']]]
+        ['301', [['2021-01-03 00:00:00', '可莉', '角色', 5, '301', '3']]],
+        ['200', incomingPool200]
       ])
     }
 
     const merged = mergeData(local, origin)
-    expect(merged.get('100')).toHaveLength(1)
+    expect(merged.get('100')).toEqual(localPool100)
+    expect(merged.get('100')).not.toBe(localPool100)
     expect(merged.get('301').map(x => x[1])).toEqual(['温迪', '可莉'])
+    expect(merged.get('200')).toEqual(incomingPool200)
+    expect(merged.get('200')).not.toBe(incomingPool200)
+
+    const mergedEmpty = mergeData(local, { uid: '10001', result: new Map() })
+    expect(mergedEmpty.get('100')).toEqual(localPool100)
+    expect(mergedEmpty.get('100')).not.toBe(localPool100)
   })
 
   test('mergeMultisetList preserves identical same-second 10-pull items without duplicating on re-fetch', () => {

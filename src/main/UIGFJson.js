@@ -90,19 +90,23 @@ const itemIdDictMd5 = new Map()
 const itemIdDictFileName = 'item-id-dict.json'
 
 const fetchItemIdDict = async () => {
-  let response = await httpFetch('https://api.uigf.org/dict/genshin/all.json', { timeout: 15 * 1000 })
-  let responseJson = await response.json()
+  const response = await httpFetch('https://api.uigf.org/dict/genshin/all.json', { timeout: 15 * 1000 })
   if (response.status === 200) {
+    const responseJson = await response.json()
     Object.entries(responseJson).forEach(([lang, dict]) => {
       itemIdDict.set(lang, new Map(Object.entries(dict).map(([itemName, id]) => [itemName, String(id)])))
     })
   } else {
-    console.error(`All dict fetch failed: HTTP ${response.status}: ` + (responseJson.detail || 'unknown error'))
+    console.error(`All dict fetch failed: HTTP ${response.status}`)
     for (const [, lang] of uigfLangMap) {
-      response = await httpFetch(`https://api.uigf.org/dict/genshin/${lang}.json`, { timeout: 15 * 1000 })
-      const responseText = await response.text().catch(e => console.error(e))
-      responseJson = JSON.parse(responseText)
-      if (response.status !== 200) continue
+      const langResponse = await httpFetch(`https://api.uigf.org/dict/genshin/${lang}.json`, { timeout: 15 * 1000 })
+      if (langResponse.status !== 200) {
+        console.error(`${lang} dict fetch failed: HTTP ${langResponse.status}`)
+        itemIdDictMd5.delete(lang)
+        continue
+      }
+      const responseText = await langResponse.text()
+      const responseJson = JSON.parse(responseText)
       itemIdDict.set(lang, new Map(Object.entries(responseJson).map(([itemName, id]) => [itemName, String(id)])))
       itemIdDictMd5.set(lang, md5(responseText))
     }
@@ -111,8 +115,10 @@ const fetchItemIdDict = async () => {
 
 const fetchItemIdDictMd5 = async () => {
   const response = await httpFetch('https://api.uigf.org/md5/genshin', { timeout: 15 * 1000 })
+  if (response.status !== 200) {
+    throw new Error(`MD5 fetch failed: HTTP ${response.status}`)
+  }
   const responseJson = await response.json()
-  if (response.status !== 200) throw new Error(`MD5 fetch failed: HTTP ${response.status}: ` + (responseJson.detail || 'unknown error'))
   Object.entries(responseJson).forEach(([lang, hash]) => itemIdDictMd5.set(lang, hash))
 }
 
@@ -154,20 +160,30 @@ const saveLookupTable = async () => {
   })
 }
 
+const resetItemIdDictCache = () => {
+  itemIdDict.clear()
+  itemIdDictMd5.clear()
+}
+
 const getGenshinItemId = async (lang, itemName) => {
-  const normalizedLang = lang || 'chs'
-  if (!itemIdDict.has(normalizedLang) || !itemIdDict.get(normalizedLang).has(itemName)) {
-    const response = await httpFetch(`https://api.uigf.org/identify/genshin/${encodeURIComponent(itemName)}`, { timeout: 15 * 1000 })
-    const responseJson = await response.json()
-    if (response.status !== 200 || !responseJson?.matched?.length) {
-      throw new Error(`Couldn't find the item_id for the ${itemName}.`)
-    }
-    if (!itemIdDict.has(normalizedLang)) {
-      itemIdDict.set(normalizedLang, new Map())
-    }
-    itemIdDict.get(normalizedLang).set(itemName, String(responseJson.matched[0].item_id))
+  if (lang && itemIdDict.has(lang) && itemIdDict.get(lang).has(itemName)) {
+    return itemIdDict.get(lang).get(itemName)
   }
-  return itemIdDict.get(normalizedLang).get(itemName)
+  const response = await httpFetch(`https://api.uigf.org/identify/genshin/${encodeURIComponent(itemName)}`, { timeout: 15 * 1000 })
+  if (response.status !== 200) {
+    throw new Error(`Couldn't find the item_id for the ${itemName}.`)
+  }
+  const responseJson = await response.json()
+  if (!responseJson?.matched?.length) {
+    throw new Error(`Couldn't find the item_id for the ${itemName}.`)
+  }
+  const itemId = String(responseJson.matched[0].item_id)
+  if (!lang) return itemId
+  if (!itemIdDict.has(lang)) {
+    itemIdDict.set(lang, new Map())
+  }
+  itemIdDict.get(lang).set(itemName, itemId)
+  return itemId
 }
 
 const inferTimezoneFromUid = (uid) => {
@@ -179,18 +195,24 @@ const inferTimezoneFromUid = (uid) => {
   return 8
 }
 
+const resolveUigfAccountLang = (rawLang) => {
+  return fixLocalMap.get(rawLang) || uigfRevLangMap.get(rawLang) || rawLang || 'zh-cn'
+}
+
 const generateUigf30Json = async (targetUid = null) => {
   const { dataMap, current } = getData('genshin')
-  const uid = targetUid || current
+  const uid = String(targetUid || current || '')
   const data = dataMap.get(uid)
   if (!data?.result?.size) {
     throw new Error('数据为空')
   }
+  const lang = resolveUigfAccountLang(data.lang)
+  const uigfLang = uigfLangMap.get(lang)
   const fakeId = fakeIdFn()
   const result = {
     info: {
-      uid: data.uid,
-      lang: data.lang,
+      uid: String(data.uid),
+      lang,
       export_time: formatDate(new Date()),
       export_timestamp: Math.round(Date.now() / 1000),
       export_app: 'hoyo-gacha-export',
@@ -201,7 +223,6 @@ const generateUigf30Json = async (targetUid = null) => {
     list: []
   }
   const listTemp = []
-  const uigfLang = uigfLangMap.get(data.lang) || uigfLangMap.get(fixLocalMap.get(data.lang)) || 'chs'
   for (const [type, arr] of data.result) {
     for (const item of arr) {
       listTemp.push({
@@ -229,12 +250,13 @@ const generateUigf30Json = async (targetUid = null) => {
 }
 
 const buildGenshinAccountExport = async (uid, data) => {
-  const uigfLang = uigfLangMap.get(data.lang) || uigfLangMap.get(fixLocalMap.get(data.lang)) || 'chs'
+  const lang = resolveUigfAccountLang(data.lang)
+  const uigfLang = uigfLangMap.get(lang)
   const fakeId = fakeIdFn()
   const account = {
     uid: String(uid),
     timezone: inferTimezoneFromUid(uid),
-    lang: uigfRevLangMap.get(data.lang) || fixLocalMap.get(data.lang) || data.lang || 'zh-cn',
+    lang,
     list: []
   }
   for (const [gachaType, gachaList] of data.result) {
@@ -287,13 +309,13 @@ const buildObjectGameAccountExport = (uid, data) => {
   return {
     uid: String(data.uid || uid),
     timezone: typeof data.region_time_zone === 'number' ? data.region_time_zone : 8,
-    lang: uigfRevLangMap.get(data.lang) || fixLocalMap.get(data.lang) || data.lang || 'zh-cn',
+    lang: resolveUigfAccountLang(data.lang),
     list: listTemp
   }
 }
 
 const resolveValidUigfLang = (rawLang) => {
-  return normalizeBeyondLang(uigfRevLangMap.get(rawLang) || fixLocalMap.get(rawLang) || rawLang)
+  return normalizeBeyondLang(fixLocalMap.get(rawLang) || uigfRevLangMap.get(rawLang) || rawLang)
 }
 
 const buildBeyondAccountExport = (uid, data) => {
@@ -1166,5 +1188,11 @@ module.exports = {
   importObjectGameAccount,
   importBeyondUigf4x,
   fixUigfJson,
-  inferTimezoneFromUid
+  inferTimezoneFromUid,
+  fetchItemIdDict,
+  fetchItemIdDictMd5,
+  initLookupTable,
+  getGenshinItemId,
+  resetItemIdDictCache,
+  resolveUigfAccountLang
 }

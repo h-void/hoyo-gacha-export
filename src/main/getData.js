@@ -40,14 +40,15 @@ const getDataMap = (gameId = config.currentGame) => {
 }
 
 const saveData = async (data, url, gameId = config.currentGame) => {
-  const obj = Object.assign({}, data)
+  const uid = String(data.uid)
+  const obj = Object.assign({}, data, { uid })
   obj.result = [...obj.result]
   obj.typeMap = obj.typeMap instanceof Map ? [...obj.typeMap] : obj.typeMap
   if (url) {
-    config.getUrlsMap(gameId).set(data.uid, url)
+    config.getUrlsMap(gameId).set(uid, url)
   }
   await config.save()
-  await saveJSON(`gacha-list-${data.uid}.json`, obj, gameId)
+  await saveJSON(`gacha-list-${uid}.json`, obj, gameId)
 }
 
 const normalizeLoadedData = (rawData, gameId) => {
@@ -206,7 +207,8 @@ const readData = async (force = false) => {
     }
 
     const gameCfg = config.getGameConfig(gameId)
-    const currentUid = gameCfg.current ? String(gameCfg.current) : ''
+    const rawCurrent = gameCfg.current
+    const currentUid = rawCurrent ? String(rawCurrent) : ''
     const currentEntry = currentUid ? map.get(currentUid) : null
     const activeEntries = Array.from(map.entries()).filter(([, d]) => !d.deleted)
     if (
@@ -215,6 +217,9 @@ const readData = async (force = false) => {
     ) {
       const nextUid = activeEntries.length ? activeEntries[0][0] : 0
       config.setGameConfig(gameId, 'current', nextUid)
+      await config.save()
+    } else if (currentUid && typeof rawCurrent === 'number') {
+      config.setGameConfig(gameId, 'current', currentUid)
       await config.save()
     }
   }
@@ -239,7 +244,7 @@ const deleteData = async (uid, action, gameId = config.currentGame) => {
 }
 
 const changeCurrent = async (uid, gameId = config.currentGame) => {
-  config.setGameConfig(gameId, 'current', uid)
+  config.setGameConfig(gameId, 'current', uid ? String(uid) : 0)
   await config.save()
 }
 
