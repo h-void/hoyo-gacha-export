@@ -37,18 +37,20 @@
 
 ## Development
 
+基于 **Tauri v2 + Rust + Vue 3 + Vite 8 + Element Plus + ECharts** 构建。
+
 ```bash
-# 安装模块
-yarn install
+# 安装前端依赖
+pnpm install
 
-# 开发模式
-yarn dev
+# 开发模式（启动 Vite + Tauri 窗口）
+pnpm tauri:dev
 
-# 运行测试
-yarn test
+# 运行前端与 Rust 核心测试
+pnpm check:all
 
-# 构建一个可以运行的程序
-yarn build
+# 构建桌面客户端安装包
+pnpm tauri:build
 ```
 
 ## 致谢

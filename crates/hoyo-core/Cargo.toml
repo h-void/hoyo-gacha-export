@@ -1,0 +1,38 @@
+[package]
+name = "hoyo-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Core HoYoverse multi-game PC gacha history scanner, fetcher, MITM proxy, UIGF v4/v3/SRGF/portable importer-exporter, and Excel generator."
+
+[dependencies]
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc", "block-padding"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "7"
+hex = "0.4"
+md-5 = "0.10"
+rand = "0.8"
+rcgen = "0.13"
+regex = "1"
+reqwest = { version = "0.13", features = ["json"] }
+rust_xlsxwriter = "0.103"
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+rustls-pemfile = "2"
+scrypt = { version = "0.11", default-features = false }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sys-locale = "0.3"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
+url = "2"
+webpki-roots = "0.26"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
+[dev-dependencies]
+tempfile = "3"

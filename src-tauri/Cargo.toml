@@ -1,0 +1,27 @@
+[package]
+name = "hoyo-gacha-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Unified HoYoverse PC gacha history exporter built with Tauri v2, Rust, Vue 3, Vite, Element Plus, and ECharts."
+
+[lib]
+name = "hoyo_gacha_export_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+hoyo-core = { path = "../crates/hoyo-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tokio = { version = "1", features = ["fs", "rt-multi-thread", "sync", "time"] }

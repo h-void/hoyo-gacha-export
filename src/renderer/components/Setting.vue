@@ -167,10 +167,8 @@
 </template>
 
 <script setup>
-const { ipcRenderer, shell } = window.require('electron')
+import { ipcRenderer, shell } from '../bridge'
 import gameCatalog from '../../games/catalog.json'
-import starrailIdJson from '../../games/starrail/idJson.json'
-import zzzIdJson from '../../games/zzz/idJson.json'
 import { version } from '../../../package.json'
 import { reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -206,8 +204,8 @@ const data = reactive({
   langMap: new Map(),
   loadingUigf: false,
   idVersions: {
-    starrail: starrailIdJson.version,
-    zzz: zzzIdJson.version
+    starrail: '-',
+    zzz: '-'
   }
 })
 
