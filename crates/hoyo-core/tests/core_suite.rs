@@ -13,6 +13,7 @@ use hoyo_core::i18n::{get_text, i18n_for_game, parse_template};
 use hoyo_core::id_map::{IdMapStore, compare_dotted_versions, validate_id_map_payload};
 use hoyo_core::merge::{merge_account_data, merge_list, merge_multiset_list};
 use hoyo_core::models::{AccountData, CurrentUid, GameId, UigfSelection, item_id, item_rank_str};
+#[cfg(not(windows))]
 use hoyo_core::proxy::{disable_system_proxy, enable_system_proxy};
 use hoyo_core::storage::AccountStore;
 use hoyo_core::uigf::{
