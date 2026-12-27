@@ -50,8 +50,8 @@ const mergeTupleOverlap = (oldList, newList) => {
  * and falls back to Genshin timestamp/tuple overlap matching if IDs are absent.
  */
 const mergeList = (a, b) => {
-  if (!a || !a.length) return b || []
-  if (!b || !b.length) return a
+  if (!a || !a.length) return b ? [...b] : []
+  if (!b || !b.length) return [...a]
 
   const combined = [...b, ...a]
   const allHaveNumericId = combined.every(item => /^\d+$/.test(getRecordId(item)))
@@ -156,6 +156,15 @@ const mergeMultisetList = (localList, incomingList, poolKey = 'bh3_char_a') => {
   return assignDeterministicSyntheticIds(withIndex.map(x => x.item), poolKey)
 }
 
+const clonePoolResult = (resultMap) => {
+  if (!(resultMap instanceof Map)) return resultMap
+  const cloned = new Map()
+  for (const [key, value] of resultMap) {
+    cloned.set(key, mergeList(value))
+  }
+  return cloned
+}
+
 const mergeData = (local, origin, options = {}) => {
   const useMultiset = Boolean(options && options.multiset)
   if (local && local.result) {
@@ -163,7 +172,7 @@ const mergeData = (local, origin, options = {}) => {
     const localUid = String(local.uid)
     const originUid = String(origin.uid)
     if (localUid !== originUid) {
-      if (!useMultiset) return origin.result
+      if (!useMultiset) return clonePoolResult(origin.result)
       const normalized = new Map()
       for (const [key, value] of origin.result) {
         normalized.set(key, mergeMultisetList([], value, key))
@@ -172,7 +181,12 @@ const mergeData = (local, origin, options = {}) => {
     }
     const mergedResult = new Map()
     for (const [key, value] of localResult) {
-      mergedResult.set(key, value)
+      mergedResult.set(
+        key,
+        useMultiset
+          ? (Array.isArray(value) ? value.map(item => (item && typeof item === 'object' ? { ...item } : item)) : [])
+          : mergeList(value)
+      )
     }
     for (const [key, value] of origin.result) {
       const newVal = useMultiset
@@ -189,7 +203,7 @@ const mergeData = (local, origin, options = {}) => {
     }
     return normalized
   }
-  return origin.result
+  return origin ? clonePoolResult(origin.result) : origin
 }
 
 module.exports = { mergeData, mergeList, mergeMultisetList, getRecordId }

@@ -35,7 +35,7 @@ const { normalizeBeyondLang, getSubPoolLabel } = require('../src/games/beyond/ga
 const utils = require('../src/main/utils')
 const config = require('../src/main/config')
 const i18n = require('../src/main/i18n')
-const { createWorkbookBuffer } = require('../src/main/excel')
+const { createWorkbookBuffer, getSheetName } = require('../src/main/excel')
 const {
   migrateLegacyFiles,
   readData,
@@ -56,7 +56,13 @@ const {
   generateUigf30Json,
   generatePortableGameJson,
   importParsedJson,
-  inferTimezoneFromUid
+  inferTimezoneFromUid,
+  fetchItemIdDict,
+  fetchItemIdDictMd5,
+  initLookupTable,
+  getGenshinItemId,
+  resetItemIdDictCache,
+  resolveUigfAccountLang
 } = require('../src/main/UIGFJson')
 
 afterAll(async () => {
@@ -1654,5 +1660,301 @@ describe('privacy redaction, UID masking & atomic JSON writes', () => {
     expect(formatMaskedUid('', true)).toBe('')
   })
 })
+
+describe('upstream sync regressions', () => {
+  test('keeps UIGF dictionary fallback working on HTTP non-200 HTML errors (#306)', async () => {
+    resetItemIdDictCache()
+    const dictPath = path.join(tmpUserDataDir, 'item-id-dict.json')
+    const hadDict = await fs.pathExists(dictPath)
+    const prevDictContent = hadDict ? await fs.readFile(dictPath, 'utf8') : null
+    await fs.remove(dictPath)
+
+    const htmlErrorResponse = (status) => ({
+      status,
+      json: async () => { throw new SyntaxError(`Unexpected token < in HTML (${status})`) },
+      text: async () => `<html><body>Error ${status}</body></html>`
+    })
+
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const target = String(url)
+      if (target.endsWith('/md5/genshin')) {
+        return htmlErrorResponse(503)
+      }
+      if (target.endsWith('/dict/genshin/all.json')) {
+        return htmlErrorResponse(502)
+      }
+      if (target.endsWith('/dict/genshin/en.json')) {
+        const body = JSON.stringify({ Keqing: 10000042 })
+        return {
+          status: 200,
+          text: async () => body,
+          json: async () => JSON.parse(body)
+        }
+      }
+      if (target.includes('/dict/genshin/')) {
+        return htmlErrorResponse(500)
+      }
+      if (target.includes('/identify/genshin/Keqing')) {
+        return {
+          status: 200,
+          json: async () => ({ matched: [{ item_id: 10000042 }] })
+        }
+      }
+      if (target.includes('/identify/genshin/UnknownItem')) {
+        return htmlErrorResponse(502)
+      }
+      return htmlErrorResponse(404)
+    })
+
+    try {
+      await expect(fetchItemIdDictMd5()).rejects.toThrow('MD5 fetch failed: HTTP 503')
+      await initLookupTable()
+      // 'en' succeeded during per-language fallback despite all.json returning 502 HTML and other langs returning 500 HTML
+      expect(await getGenshinItemId('en', 'Keqing')).toBe('10000042')
+      // Unsupported/empty lang resolves via identify API without polluting cache
+      expect(await getGenshinItemId(undefined, 'Keqing')).toBe('10000042')
+      // Non-200 HTML response from identify throws clean item_id error instead of JSON SyntaxError
+      await expect(getGenshinItemId('en', 'UnknownItem')).rejects.toThrow("Couldn't find the item_id for the UnknownItem.")
+    } finally {
+      fetchSpy.mockRestore()
+      errorSpy.mockRestore()
+      resetItemIdDictCache()
+      if (hadDict && prevDictContent !== null) {
+        await fs.writeFile(dictPath, prevDictContent, 'utf8')
+      } else {
+        await fs.remove(dictPath)
+      }
+    }
+  })
+
+  test('exports full UIGF 4.1/4.2 language codes for short game and UIGF locale codes (#305)', async () => {
+    expect(resolveUigfAccountLang('en')).toBe('en-us')
+    expect(resolveUigfAccountLang('ja')).toBe('ja-jp')
+    expect(resolveUigfAccountLang('jp')).toBe('ja-jp')
+    expect(resolveUigfAccountLang('kr')).toBe('ko-kr')
+    expect(resolveUigfAccountLang('pt')).toBe('pt-pt')
+    expect(resolveUigfAccountLang('cht')).toBe('zh-tw')
+    expect(resolveUigfAccountLang('it')).toBe('it-it')
+    expect(resolveUigfAccountLang('tr')).toBe('tr-tr')
+    expect(resolveUigfAccountLang('')).toBe('zh-cn')
+
+    resetItemIdDictCache()
+    const dictPath = path.join(tmpUserDataDir, 'item-id-dict.json')
+    const hadDict = await fs.pathExists(dictPath)
+    const prevDictContent = hadDict ? await fs.readFile(dictPath, 'utf8') : null
+    await fs.remove(dictPath)
+
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const target = String(url)
+      if (target.endsWith('/md5/genshin')) {
+        return { status: 200, json: async () => ({ en: 'm1', jp: 'm2' }) }
+      }
+      if (target.endsWith('/dict/genshin/all.json')) {
+        return {
+          status: 200,
+          json: async () => ({
+            en: { Keqing: 10000042 },
+            jp: { 刻晴: 10000042 }
+          })
+        }
+      }
+      return { status: 404, json: async () => ({}) }
+    })
+
+    try {
+      await saveData({
+        uid: '600000305',
+        lang: 'en',
+        time: Date.now(),
+        deleted: false,
+        typeMap: new Map([['301', 'Character Event Wish']]),
+        result: new Map([
+          ['301', [['2025-01-01 12:00:00', 'Keqing', 'Character', 5, '301', '1735732800000000001']]]
+        ])
+      }, null, 'genshin')
+      await saveData({
+        uid: '800000305',
+        lang: 'jp',
+        time: Date.now(),
+        deleted: false,
+        typeMap: new Map([['301', 'イベント祈願・キャラクター']]),
+        result: new Map([
+          ['301', [['2025-01-02 12:00:00', '刻晴', 'キャラクター', 5, '301', '1735819200000000001']]]
+        ])
+      }, null, 'genshin')
+      await readData(true)
+
+      const uigf41 = await generateUigf41Json([
+        { game: 'genshin', uid: '600000305' },
+        { game: 'genshin', uid: '800000305' }
+      ])
+      expect(validateUigf41(uigf41)).toBe(true)
+      expect(uigf41.hk4e.map(acc => [acc.uid, acc.lang, acc.list[0].item_id])).toEqual([
+        ['600000305', 'en-us', '10000042'],
+        ['800000305', 'ja-jp', '10000042']
+      ])
+
+      const uigf30 = await generateUigf30Json('800000305')
+      expect(validateUigf30(uigf30)).toBe(true)
+      expect(uigf30.info.lang).toBe('ja-jp')
+    } finally {
+      fetchSpy.mockRestore()
+      resetItemIdDictCache()
+      if (hadDict && prevDictContent !== null) {
+        await fs.writeFile(dictPath, prevDictContent, 'utf8')
+      } else {
+        await fs.remove(dictPath)
+      }
+    }
+  })
+
+  test('normalizes numeric UIDs across UIGF imports, config reload, and readData (#304/#113/#28)', async () => {
+    await saveData({
+      uid: '100000304',
+      lang: 'zh-cn',
+      time: Date.now(),
+      deleted: false,
+      typeMap: new Map([['301', '角色活动祈愿']]),
+      result: new Map([
+        ['301', [['2025-01-01 12:00:00', '刻晴', '角色', 5, '301', '1735732800000000010']]]
+      ])
+    }, null, 'genshin')
+    await saveData({
+      uid: '800000304',
+      lang: 'zh-cn',
+      time: Date.now(),
+      deleted: false,
+      region_time_zone: 8,
+      typeMap: new Map([['11', '角色活动跃迁']]),
+      result: new Map([
+        ['11', [{
+          id: '1735732800000000011',
+          gacha_id: '2001',
+          gacha_type: '11',
+          item_id: '1003',
+          count: '1',
+          time: '2025-01-01 12:00:00',
+          name: '姬子',
+          item_type: '角色',
+          rank_type: '5'
+        }]]
+      ])
+    }, null, 'starrail')
+    await readData(true)
+
+    const imported = await importParsedJson({
+      info: {
+        export_timestamp: Math.floor(Date.now() / 1000),
+        export_app: 'test',
+        export_app_version: 'v1.0.0',
+        version: 'v4.1'
+      },
+      hk4e: [{
+        uid: 100000304,
+        timezone: 8,
+        lang: 'zh-cn',
+        list: [{
+          uigf_gacha_type: '301',
+          gacha_type: '301',
+          item_id: '10000042',
+          time: '2025-01-02 12:00:00',
+          name: '刻晴',
+          item_type: '角色',
+          rank_type: '5',
+          id: '1735819200000000010'
+        }]
+      }],
+      hkrpg: [{
+        uid: 800000304,
+        timezone: 8,
+        lang: 'zh-cn',
+        list: [{
+          gacha_id: '2001',
+          gacha_type: '11',
+          item_id: '1004',
+          count: '1',
+          time: '2025-01-02 12:00:00',
+          name: '瓦尔特',
+          item_type: '角色',
+          rank_type: '5',
+          id: '1735819200000000011'
+        }]
+      }]
+    })
+    expect(imported).toEqual(['genshin', 'starrail'])
+    expect(getData('genshin').dataMap.get('100000304').result.get('301')).toHaveLength(2)
+    expect(getData('genshin').dataMap.has(100000304)).toBe(false)
+    expect(getData('starrail').dataMap.get('800000304').result.get('11')).toHaveLength(2)
+    expect(getData('starrail').dataMap.has(800000304)).toBe(false)
+
+    // Simulate legacy config.json storing numeric current UID
+    const cfgPath = path.join(tmpUserDataDir, 'config.json')
+    const rawCfg = await fs.readJSON(cfgPath)
+    rawCfg.games.genshin.current = 100000304
+    rawCfg.games.starrail.current = 800000304
+    await fs.writeJSON(cfgPath, rawCfg)
+
+    await config.reload()
+    await readData(true)
+    expect(typeof config.getGameConfig('genshin').current).toBe('string')
+    expect(config.getGameConfig('genshin').current).toBe('100000304')
+    expect(getData('genshin').dataMap.get(getData('genshin').current)).toBeDefined()
+    expect(config.getGameConfig('starrail').current).toBe('800000304')
+    expect(getData('starrail').dataMap.get(getData('starrail').current)).toBeDefined()
+  })
+
+  test('exports every Star Rail locale to distinct <=31-char Excel sheets preserving suffixes (#115)', async () => {
+    const srGachaTypes = require('../src/games/starrail/gachaType.json')
+    for (const [lang, types] of srGachaTypes) {
+      const result = new Map(
+        types.map(({ key }) => [key, [{
+          id: `1735732800000000${key.padStart(3, '0')}`,
+          gacha_id: '2001',
+          gacha_type: key,
+          item_id: '20001',
+          count: '1',
+          time: '2025-01-01 12:00:00',
+          name: `Item_${key}`,
+          item_type: 'Light Cone',
+          rank_type: '3'
+        }]])
+      )
+      const data = {
+        uid: '800000115',
+        lang,
+        result,
+        typeMap: new Map(types.map(({ key, name }) => [key, name]))
+      }
+      const buf = await createWorkbookBuffer(data, 'starrail', i18n.forGame('starrail', 'en-us'))
+      const wb = new ExcelJS.Workbook()
+      await wb.xlsx.load(buf)
+      expect(wb.worksheets).toHaveLength(types.length + 1)
+
+      const seenNames = new Set()
+      types.forEach(({ key, name }, idx) => {
+        const sheet = wb.worksheets[idx]
+        expect(sheet.name.length).toBeLessThanOrEqual(31)
+        expect(seenNames.has(sheet.name)).toBe(false)
+        seenNames.add(sheet.name)
+        const cleanLabel = name.replace(/[*?:\/\\\[\]]/g, ' ').trim()
+        if (cleanLabel.length <= 31) {
+          expect(sheet.name).toBe(cleanLabel)
+        } else {
+          expect(sheet.name.startsWith(`${key} …`)).toBe(true)
+          expect(sheet.name.endsWith(cleanLabel.slice(-10))).toBe(true)
+        }
+      })
+    }
+
+    // Also confirm explicit collision fallback when two keys share an identical name
+    const used = new Set()
+    const first = getSheetName('Duplicate Pool', '11', used)
+    const second = getSheetName('Duplicate Pool', '12', used)
+    expect(first).toBe('Duplicate Pool')
+    expect(second).toBe('Duplicate Pool_12')
+  })
+})
+
 
 

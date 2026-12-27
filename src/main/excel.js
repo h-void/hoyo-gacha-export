@@ -80,6 +80,34 @@ const styleCellBorderAndFill = (cell, fillArgb = 'ffebebeb') => {
   }
 }
 
+const getSheetName = (rawName, key, usedSheetNames = null) => {
+  const label = String(rawName || '').replace(/[*?:\/\\\[\]]/g, ' ').trim() || `Pool_${key}`
+  let sheetName = label
+  if (sheetName.length > 31) {
+    // ExcelJS truncates sheet names at 31 chars, which can drop the distinguishing
+    // suffix of long localized pool names (e.g. Portuguese Star Rail warp types).
+    const prefix = `${key} …`
+    const maxTail = 31 - prefix.length
+    sheetName = maxTail > 0 ? prefix + label.slice(-maxTail) : label.slice(0, 31)
+  }
+  if (usedSheetNames && usedSheetNames.has(sheetName)) {
+    const suffix = `_${key}`
+    const baseLen = Math.max(0, 31 - suffix.length)
+    sheetName = `${sheetName.slice(0, baseLen)}${suffix}`.slice(0, 31)
+    let counter = 2
+    while (usedSheetNames.has(sheetName)) {
+      const dedupeSuffix = `_${key}_${counter}`
+      const dedupeBaseLen = Math.max(0, 31 - dedupeSuffix.length)
+      sheetName = `${label.slice(0, dedupeBaseLen)}${dedupeSuffix}`.slice(0, 31)
+      counter += 1
+    }
+  }
+  if (usedSheetNames) {
+    usedSheetNames.add(sheetName)
+  }
+  return sheetName
+}
+
 const createWorkbookBuffer = async (data, gameId = config.currentGame, i18nBundle = null) => {
   if (!data || !data.result || !data.result.size) {
     throw new Error('数据为空')
@@ -98,11 +126,7 @@ const createWorkbookBuffer = async (data, gameId = config.currentGame, i18nBundl
 
   for (const [key, value] of data.result) {
     const rawName = (typeMap && typeMap.get(key)) || (data.typeMap && data.typeMap.get(key)) || `Pool_${key}`
-    let sheetName = String(rawName).replace(/[*?:\/\\\[\]]/g, ' ').trim().slice(0, 31) || `Pool_${key}`
-    if (usedSheetNames.has(sheetName)) {
-      sheetName = `${sheetName.slice(0, 27)}_${key}`.slice(0, 31)
-    }
-    usedSheetNames.add(sheetName)
+    const sheetName = getSheetName(rawName, key, usedSheetNames)
 
     const sheet = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 1 }] })
     const wideLayout = isBeyond || isBh3 || isBlindBox
@@ -222,7 +246,7 @@ const createWorkbookBuffer = async (data, gameId = config.currentGame, i18nBundl
 const start = async (gameId = config.currentGame) => {
   const { filePrefix, fileType } = i18n.forGame(gameId, config.lang).excel
   const { dataMap, current } = getData(gameId)
-  const data = dataMap.get(current)
+  const data = dataMap.get(String(current || ''))
   const buffer = await createWorkbookBuffer(data, gameId)
   const filePath = dialog.showSaveDialogSync({
     defaultPath: path.join(app.getPath('downloads'), `${filePrefix}_${data.uid}_${getTimeString()}`),
@@ -243,6 +267,7 @@ if (ipcMain) {
 }
 
 module.exports = {
+  getSheetName,
   createWorkbookBuffer,
   addRawSheet,
   start
