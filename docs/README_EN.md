@@ -2,7 +2,7 @@
 
 [中文](../README.md) | English
 
-A unified Electron desktop tool (Windows, macOS, Linux) integrating [genshin-wish-export](https://github.com/biuuu/genshin-wish-export), [star-rail-warp-export](https://github.com/biuuu/star-rail-warp-export), and [zzz-signal-search-export](https://github.com/earthjasonlin/zzz-signal-search-export) across the HoYoverse game lineup.
+A unified Tauri v2 desktop tool (Windows, macOS, Linux) integrating [genshin-wish-export](https://github.com/biuuu/genshin-wish-export), [star-rail-warp-export](https://github.com/biuuu/star-rail-warp-export), and [zzz-signal-search-export](https://github.com/earthjasonlin/zzz-signal-search-export) across the HoYoverse game lineup.
 
 ## Support Matrix (PC Games Only, Grouped by Game → Type)
 
@@ -37,18 +37,20 @@ To track multiple accounts, click the plus button, switch accounts in-game, open
 
 ## Development
 
+Built with **Tauri v2 + Rust + Vue 3 + Vite 8 + Element Plus + ECharts**.
+
 ```bash
-# install node modules
-yarn install
+# install frontend dependencies
+pnpm install
 
-# develop
-yarn dev
+# develop (Vite + Tauri desktop window)
+pnpm tauri:dev
 
-# run tests
-yarn test
+# run frontend & Rust core tests
+pnpm check:all
 
-# build a program that can run
-yarn build
+# build native desktop installers & bundles
+pnpm tauri:build
 ```
 
 ## Credits

@@ -1,81 +1,157 @@
 name: Release
 
 on:
-  workflow_dispatch:
   push:
     tags:
-      - 'v*'
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      portable_only_tag:
+        description: "Existing release tag (e.g. v1.2.0) to build and upload only the Windows portable zip"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build (${{ matrix.os }})
+  publish-tauri:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.portable_only_tag == '' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            cmd: yarn build:win64
-          - os: ubuntu-latest
-            cmd: yarn build:linux
-          - os: macos-latest
-            cmd: yarn build:mac
-    runs-on: ${{ matrix.os }}
-
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: windows-latest
+            args: ""
+    runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Use Node.js
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          cache: 'yarn'
+          node-version: 24
+          cache: pnpm
 
-      - name: Install dependencies
-        run: yarn --frozen-lockfile
-
-      - name: Run tests
-        run: yarn test
-
-      - name: Disable Spotlight indexing (macOS)
-        if: runner.os == 'macOS'
-        run: sudo mdutil -a -i off || true
-
-      - name: Build App
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: ${{ matrix.cmd }}
-
-      - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v7
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          name: release-${{ matrix.os }}
-          path: |
-            build/*.zip
-            build/*.exe
-            build/*.deb
-            build/*.dmg
-            build/*.AppImage
-          if-no-files-found: error
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: release-assets
-          merge-multiple: true
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: release-assets/*
-          generate_release_notes: true
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and publish Tauri v2 release bundles
+        id: tauri
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "HoYo Gacha Export v__VERSION__"
+          releaseBody: "See the assets below to download the native installer or portable archive for Windows, macOS, or Linux."
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+      - name: Package and upload Windows portable zip
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $stageDir = Join-Path $env:RUNNER_TEMP "hoyo-portable"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stageDir
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+          Copy-Item "target/release/hoyo-gacha-export.exe" (Join-Path $stageDir "HoYoGachaExport.exe")
+          $zipName = "HoYoGachaExport_${version}_x64-portable.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
+          Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
+          Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
+          if (-not $env:RELEASE_ID) {
+            throw "Missing releaseId output from tauri-action"
+          }
+          $assets = (gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID/assets" | ConvertFrom-Json)
+          foreach ($asset in $assets) {
+            if ($asset.name -eq $zipName) {
+              gh api -X DELETE "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)"
+            }
+          }
+          $uploadUrl = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID/assets?name=$zipName"
+          curl.exe --fail-with-body -sS -X POST `
+            -H "Authorization: Bearer $env:GH_TOKEN" `
+            -H "Accept: application/vnd.github+json" `
+            -H "Content-Type: application/zip" `
+            --data-binary "@$zipPath" `
+            "$uploadUrl"
+
+  publish-windows-portable:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.portable_only_tag != '' }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout tagged code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.portable_only_tag }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Windows standalone binary
+        run: pnpm tauri build --no-bundle
+
+      - name: Package and upload Windows portable zip
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PORTABLE_TAG: ${{ inputs.portable_only_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $stageDir = Join-Path $env:RUNNER_TEMP "hoyo-portable"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stageDir
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+          Copy-Item "target/release/hoyo-gacha-export.exe" (Join-Path $stageDir "HoYoGachaExport.exe")
+          $zipName = "HoYoGachaExport_${version}_x64-portable.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
+          Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
+          Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
+          gh release upload "$env:PORTABLE_TAG" "$zipPath" --clobber

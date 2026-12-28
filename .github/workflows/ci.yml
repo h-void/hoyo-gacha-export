@@ -2,31 +2,91 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
-  test-and-build:
+  frontend-and-core:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Use Node.js
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          cache: 'yarn'
+          node-version: 24
+          cache: pnpm
 
-      - name: Install dependencies
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-        run: yarn --frozen-lockfile --ignore-scripts
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
-      - name: Run tests
-        run: yarn test
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
 
-      - name: Build main and renderer bundles
-        run: yarn build:app
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend unit tests (Vitest)
+        run: pnpm test
+
+      - name: Build frontend bundle (Vite 8 + Vue 3)
+        run: pnpm build
+
+      - name: Rust core tests (hoyo-core)
+        run: cargo test -p hoyo-core
+
+      - name: Rust core clippy
+        run: cargo clippy -p hoyo-core --all-targets -- -D warnings
+
+  tauri-desktop-check:
+    needs: frontend-and-core
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Linux Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend dist for Tauri context
+        run: pnpm build
+
+      - name: Check & clippy Tauri v2 desktop binary
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run full workspace tests
+        run: cargo test --workspace

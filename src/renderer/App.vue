@@ -264,7 +264,7 @@
 </template>
 
 <script setup>
-const { ipcRenderer } = window.require('electron')
+import { ipcRenderer, setNativeWindowTitle } from './bridge'
 import { reactive, computed, onMounted } from 'vue'
 import PieChart from './components/PieChart.vue'
 import GachaDetail from './components/GachaDetail.vue'
@@ -753,7 +753,9 @@ const copyApiUrl = async () => {
 const setTitle = () => {
   if (!state.i18n) return
   const label = formatGameAndMode(state.activeGame)
-  document.title = `${state.i18n.ui.win.appTitle} (${label}) - v${version}`
+  const title = `${state.i18n.ui.win.appTitle} (${label}) - v${version}`
+  document.title = title
+  setNativeWindowTitle(title)
 }
 
 const updateConfig = async () => {
